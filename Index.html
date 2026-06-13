@@ -1,0 +1,1471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Cute Scoot Pizza Delivery & Stunts</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Quicksand:wght@600;900&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Three.js -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Quicksand', sans-serif;
+            user-select: none;
+            -webkit-user-select: none;
+            background-color: #1a1a2e;
+        }
+        .arcade-font {
+            font-family: 'Fredoka One', cursive;
+        }
+        /* Custom neon shadows for arcade vibe */
+        .neon-shadow {
+            text-shadow: 0 0 10px rgba(236, 72, 153, 0.8), 0 0 20px rgba(236, 72, 153, 0.4);
+        }
+        .neon-shadow-green {
+            text-shadow: 0 0 10px rgba(34, 197, 94, 0.8), 0 0 20px rgba(34, 197, 94, 0.4);
+        }
+        /* Mobile controls custom styles */
+        .touch-btn {
+            touch-action: manipulation;
+            user-select: none;
+        }
+        #canvas-container {
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+    </style>
+</head>
+<body class="overflow-hidden h-screen w-screen flex items-center justify-center">
+
+    <!-- Screen overlays -->
+    <div id="canvas-container"></div>
+
+    <!-- UI Overlay (Main Game HUD) -->
+    <div id="hud" class="absolute inset-0 pointer-events-none z-10 flex flex-col justify-between p-4 md:p-6 transition-opacity duration-300 opacity-0">
+        <!-- Top Stats Row -->
+        <div class="flex justify-between items-start w-full">
+            <!-- Delivery and Score -->
+            <div class="bg-black/40 backdrop-blur-md rounded-2xl p-3 md:p-4 border border-white/10 flex flex-col gap-1 pointer-events-auto shadow-lg">
+                <div class="flex items-center gap-2">
+                    <span class="text-pink-400 text-lg md:text-xl"><i class="fa-solid fa-pizza-slice animate-bounce"></i></span>
+                    <span class="text-white text-xs md:text-sm font-semibold tracking-wide uppercase">Deliveries Made</span>
+                </div>
+                <div id="delivery-count" class="text-2xl md:text-4xl arcade-font text-white">0 / 5</div>
+                <div class="text-xs text-emerald-400 mt-1"><i class="fa-solid fa-star"></i> Score: <span id="score-val">0</span></div>
+            </div>
+
+            <!-- Stunt Combo Alerts (Mid screen center popup triggers programmatically) -->
+            <div id="stunt-alert-container" class="absolute left-1/2 top-24 transform -translate-x-1/2 flex flex-col items-center gap-2">
+                <!-- Stunt bubbles pop up here -->
+            </div>
+
+            <!-- Timer and Speedometer -->
+            <div class="flex flex-col items-end gap-2">
+                <!-- Time remaining -->
+                <div id="timer-box" class="bg-black/40 backdrop-blur-md rounded-2xl p-3 md:p-4 border border-white/10 flex flex-col items-end pointer-events-auto shadow-lg">
+                    <div class="text-white text-xs font-semibold tracking-wide uppercase">Time Left</div>
+                    <div id="time-val" class="text-3xl md:text-5xl arcade-font text-emerald-400 neon-shadow-green">60s</div>
+                </div>
+                
+                <!-- Speedometer -->
+                <div class="bg-black/40 backdrop-blur-md rounded-2xl px-3 py-2 border border-white/10 flex items-center gap-2 pointer-events-auto">
+                    <span class="text-yellow-400 text-xs"><i class="fa-solid fa-gauge-high"></i></span>
+                    <span class="text-white text-xs md:text-sm font-bold"><span id="speed-val" class="arcade-font">0</span> MPH</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Compass Pointer Display -->
+        <div class="absolute top-6 left-1/2 transform -translate-x-1/2 bg-black/50 backdrop-blur-md py-2 px-4 rounded-full border border-pink-500/20 flex items-center gap-3">
+            <span class="text-white text-xs font-bold uppercase tracking-wider">Compass:</span>
+            <div class="flex items-center gap-2 text-pink-400 font-bold">
+                <i class="fa-solid fa-circle-right animate-pulse"></i>
+                <span id="target-dist">120m</span>
+            </div>
+        </div>
+
+        <!-- Controls Guide (Desktop) / Mobile Input Regions -->
+        <div class="w-full flex justify-between items-end">
+            <!-- Instructions and tricks -->
+            <div class="hidden md:flex flex-col gap-1 bg-black/50 backdrop-blur-md p-3 rounded-xl border border-white/10 text-white text-xs max-w-xs pointer-events-auto">
+                <div class="font-bold text-pink-400 mb-1"><i class="fa-solid fa-gamepad"></i> CONTROLS</div>
+                <div><kbd class="bg-white/20 px-1.5 py-0.5 rounded">W</kbd> / <kbd class="bg-white/20 px-1.5 py-0.5 rounded">S</kbd> &bull; Drive & Reverse</div>
+                <div><kbd class="bg-white/20 px-1.5 py-0.5 rounded">A</kbd> / <kbd class="bg-white/20 px-1.5 py-0.5 rounded">D</kbd> &bull; Turn / Air Spin</div>
+                <div><kbd class="bg-white/20 px-1.5 py-0.5 rounded">Space</kbd> &bull; Jump / Air Flip</div>
+                <div class="text-[10px] text-yellow-300 mt-1">💡 Do flips and spins in mid-air for stunt time!</div>
+            </div>
+
+            <!-- Touch Controls (Mobile Only) -->
+            <div id="mobile-controls" class="flex md:hidden justify-between w-full pointer-events-auto">
+                <!-- Left steering joystick area -->
+                <div class="flex gap-2">
+                    <button id="touch-left" class="touch-btn w-16 h-16 bg-white/10 active:bg-pink-500/30 border border-white/20 rounded-full flex items-center justify-center text-white text-2xl"><i class="fa-solid fa-arrow-left"></i></button>
+                    <button id="touch-right" class="touch-btn w-16 h-16 bg-white/10 active:bg-pink-500/30 border border-white/20 rounded-full flex items-center justify-center text-white text-2xl"><i class="fa-solid fa-arrow-right"></i></button>
+                </div>
+                <!-- Right Action buttons (Gas / Stunts) -->
+                <div class="flex flex-col gap-2 items-end">
+                    <div class="flex gap-2">
+                        <!-- Air Trick Helpers -->
+                        <button id="touch-flip" class="touch-btn w-12 h-12 bg-yellow-500/20 active:bg-yellow-500/50 border border-yellow-500/30 rounded-full flex items-center justify-center text-yellow-300 text-sm font-black">FLIP</button>
+                        <button id="touch-jump" class="touch-btn w-16 h-16 bg-pink-600/30 active:bg-pink-500/80 border border-pink-500/50 rounded-full flex items-center justify-center text-white text-xl font-bold"><i class="fa-solid fa-angles-up"></i></button>
+                    </div>
+                    <div class="flex gap-2">
+                        <button id="touch-reverse" class="touch-btn w-14 h-14 bg-white/10 active:bg-red-500/40 border border-white/20 rounded-full flex items-center justify-center text-white text-lg"><i class="fa-solid fa-backward"></i></button>
+                        <button id="touch-forward" class="touch-btn w-16 h-16 bg-emerald-600/30 active:bg-emerald-500/80 border border-emerald-500/50 rounded-full flex items-center justify-center text-white text-2xl font-bold"><i class="fa-solid fa-motorcycle"></i></button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- MAIN START SCREEN (Beautiful Mario Kart-Style Lobby) -->
+    <div id="start-screen" class="absolute inset-0 bg-gradient-to-br from-indigo-900 via-pink-900 to-amber-900 z-20 flex flex-col items-center justify-between p-6 overflow-y-auto">
+        <!-- Brand/Header -->
+        <div class="text-center mt-12 flex flex-col items-center">
+            <div class="flex items-center gap-3 text-pink-400 text-3xl md:text-5xl animate-bounce mb-3">
+                <i class="fa-solid fa-pizza-slice"></i>
+                <i class="fa-solid fa-motorcycle"></i>
+            </div>
+            <h1 class="text-5xl md:text-7xl font-extrabold arcade-font text-white tracking-wider uppercase drop-shadow-lg neon-shadow">
+                Cute Scoot
+            </h1>
+            <h2 class="text-xl md:text-3xl font-black text-amber-300 uppercase tracking-widest mt-2">
+                Pizza Delivery & Stunts
+            </h2>
+            <p class="text-white/80 text-xs md:text-sm max-w-md mt-4 font-semibold">
+                Grab your delivery helmet! Hit ramps, grab massive air time, spin and flip your cute scooter to survive the clock and feed the neighborhood!
+            </p>
+        </div>
+
+        <!-- Play Game Block -->
+        <div class="w-full max-w-sm bg-black/40 backdrop-blur-xl border border-white/10 p-6 rounded-3xl flex flex-col items-center gap-4 shadow-2xl mb-12">
+            <button id="start-btn" class="w-full bg-gradient-to-r from-emerald-400 to-green-500 hover:from-emerald-300 hover:to-green-400 text-white font-extrabold text-2xl py-4 px-8 rounded-2xl shadow-lg transform active:scale-95 transition-all duration-150 arcade-font tracking-wide uppercase border-b-4 border-green-700 pointer-events-auto">
+                <i class="fa-solid fa-play mr-2"></i> Start Ride!
+            </button>
+            
+            <div class="flex flex-col gap-1 w-full text-white/70 text-xs border-t border-white/10 pt-4">
+                <div class="text-center font-bold text-amber-300 mb-2">HOW TO EARN TIME BONUS:</div>
+                <div class="flex justify-between"><span>🍕 Deliver Pizzas</span> <span class="text-emerald-400 font-bold">+15 seconds</span></div>
+                <div class="flex justify-between"><span>🔄 Perform 360 Spin</span> <span class="text-emerald-400 font-bold">+3 seconds</span></div>
+                <div class="flex justify-between"><span>🤸 Land Backflip</span> <span class="text-emerald-400 font-bold">+5 seconds</span></div>
+                <div class="flex justify-between text-red-400 font-semibold mt-2">⚠️ landing upside down or sideways crashes your bike!</div>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <div class="text-white/40 text-[10px] mb-2 flex items-center gap-2">
+            <span>Built with Three.js & Tailwind</span>
+            <span>&bull;</span>
+            <span>Synthesized Sound FX Engine</span>
+        </div>
+    </div>
+
+    <!-- GAME OVER / RESTART SCREEN -->
+    <div id="game-over-screen" class="absolute inset-0 bg-black/90 z-20 hidden flex-col items-center justify-center p-6 text-center">
+        <div class="bg-zinc-900 border border-white/10 max-w-md w-full rounded-3xl p-8 flex flex-col items-center shadow-2xl">
+            <span class="text-red-500 text-6xl mb-4"><i class="fa-solid fa-circle-exclamation animate-pulse"></i></span>
+            <h2 id="end-title" class="text-4xl md:text-5xl arcade-font text-white uppercase tracking-wider mb-2">Time's Up!</h2>
+            <p class="text-zinc-400 text-sm mb-6">Your shift is over. The neighborhood is full and you served plenty of piping-hot pizzas!</p>
+            
+            <!-- Final Stats Grid -->
+            <div class="grid grid-cols-2 gap-4 w-full mb-8">
+                <div class="bg-black/40 border border-white/5 p-4 rounded-2xl">
+                    <div class="text-xs text-zinc-500 uppercase tracking-wider font-bold">Pizzas Delivered</div>
+                    <div id="end-pizzas" class="text-3xl font-black text-pink-400 arcade-font mt-1">0</div>
+                </div>
+                <div class="bg-black/40 border border-white/5 p-4 rounded-2xl">
+                    <div class="text-xs text-zinc-500 uppercase tracking-wider font-bold">Total Score</div>
+                    <div id="end-score" class="text-3xl font-black text-amber-400 arcade-font mt-1">0</div>
+                </div>
+            </div>
+
+            <!-- Restart Button -->
+            <button id="restart-btn" class="w-full bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-400 hover:to-rose-500 text-white font-extrabold text-xl py-4 px-8 rounded-2xl shadow-lg transform active:scale-95 transition-all duration-150 arcade-font tracking-wide uppercase border-b-4 border-rose-800">
+                <i class="fa-solid fa-rotate-right mr-2"></i> Play Again
+            </button>
+        </div>
+    </div>
+
+    <!-- Dynamic Audio Context & Procedural Synthesizer Logic -->
+    <script>
+        // --- AUDIO ENGINE (Synthesizer utilizing Web Audio API) ---
+        class SoundEngine {
+            constructor() {
+                this.ctx = null;
+                this.masterVolume = null;
+                this.engineOsc = null;
+                this.engineGain = null;
+            }
+
+            init() {
+                if (this.ctx) return;
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                this.ctx = new AudioContext();
+                this.masterVolume = this.ctx.createGain();
+                this.masterVolume.gain.setValueAtTime(0.3, this.ctx.currentTime);
+                this.masterVolume.connect(this.ctx.destination);
+                
+                this.startEngineHum();
+            }
+
+            startEngineHum() {
+                // Procedural hum for our scooter
+                this.engineOsc = this.ctx.createOscillator();
+                this.engineGain = this.ctx.createGain();
+
+                this.engineOsc.type = 'triangle';
+                this.engineOsc.frequency.setValueAtTime(65, this.ctx.currentTime); // Low purr
+                
+                this.engineGain.gain.setValueAtTime(0.08, this.ctx.currentTime);
+
+                this.engineOsc.connect(this.engineGain);
+                this.engineGain.connect(this.masterVolume);
+                this.engineOsc.start();
+            }
+
+            setEnginePitch(speedRatio) {
+                if (!this.ctx || !this.engineOsc) return;
+                const targetFreq = 65 + (speedRatio * 150); // Pitch slides up as you speed up
+                this.engineOsc.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.1);
+            }
+
+            playJump() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(150, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(600, this.ctx.currentTime + 0.25);
+                
+                gain.gain.setValueAtTime(0.2, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.25);
+                
+                osc.connect(gain);
+                gain.connect(this.masterVolume);
+                osc.start();
+                osc.stop(this.ctx.currentTime + 0.25);
+            }
+
+            playTrick() {
+                if (!this.ctx) return;
+                // Retro chime arpeggio
+                const now = this.ctx.currentTime;
+                const freqs = [330, 440, 554, 659]; // A major arpeggio
+                freqs.forEach((f, i) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'square';
+                    osc.frequency.setValueAtTime(f, now + (i * 0.08));
+                    
+                    gain.gain.setValueAtTime(0.06, now + (i * 0.08));
+                    gain.gain.linearRampToValueAtTime(0, now + (i * 0.08) + 0.15);
+                    
+                    osc.connect(gain);
+                    gain.connect(this.masterVolume);
+                    osc.start(now + (i * 0.08));
+                    osc.stop(now + (i * 0.08) + 0.15);
+                });
+            }
+
+            playDelivery() {
+                if (!this.ctx) return;
+                const now = this.ctx.currentTime;
+                // Double ding!
+                const ding = (freq, time, len) => {
+                    const osc = this.ctx.createOscillator();
+                    const gain = this.ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(freq, time);
+                    gain.gain.setValueAtTime(0.25, time);
+                    gain.gain.exponentialRampToValueAtTime(0.01, time + len);
+                    osc.connect(gain);
+                    gain.connect(this.masterVolume);
+                    osc.start(time);
+                    osc.stop(time + len);
+                };
+                ding(523.25, now, 0.3); // C5
+                ding(659.25, now + 0.12, 0.4); // E5
+                ding(783.99, now + 0.24, 0.6); // G5
+            }
+
+            playCrash() {
+                if (!this.ctx) return;
+                // Noisy crash block
+                const now = this.ctx.currentTime;
+                const bufferSize = this.ctx.sampleRate * 0.4;
+                const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = Math.random() * 2 - 1;
+                }
+                const noise = this.ctx.createBufferSource();
+                noise.buffer = buffer;
+                
+                const filter = this.ctx.createBiquadFilter();
+                filter.type = 'lowpass';
+                filter.frequency.setValueAtTime(800, now);
+                filter.frequency.exponentialRampToValueAtTime(100, now + 0.4);
+
+                const gain = this.ctx.createGain();
+                gain.gain.setValueAtTime(0.3, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.4);
+
+                noise.connect(filter);
+                filter.connect(gain);
+                gain.connect(this.masterVolume);
+                
+                noise.start();
+                noise.stop(now + 0.4);
+            }
+        }
+
+        const SFX = new SoundEngine();
+    </script>
+
+    <!-- Main Game Logic Block -->
+    <script>
+        // Global Game States
+        let scene, camera, renderer;
+        let clock = new THREE.Clock();
+        
+        let gameActive = false;
+        let score = 0;
+        let deliveriesDone = 0;
+        let maxDeliveries = 5;
+        let timeLeft = 60;
+        let gameTimerInterval = null;
+
+        // Scooter variables
+        let scooter;
+        let wheels = [];
+        let speed = 0;
+        const maxSpeed = 38;
+        const acceleration = 18;
+        const friction = 2.5;
+        const steeringSpeed = 2.2;
+        
+        let scooterVelocity = new THREE.Vector3();
+        let scooterPosition = new THREE.Vector3(0, 0.5, 0);
+        let scooterRotation = new THREE.Euler(0, 0, 0, 'YXZ');
+        let scooterAngularVelocity = new THREE.Vector3();
+
+        // Stunts & Air System
+        let isGrounded = true;
+        const gravity = 22;
+        let airRotationTracker = { pitch: 0, yaw: 0 }; // Cumulative spins
+        let totalPitchSpun = 0;
+        let totalYawSpun = 0;
+        
+        // Input state
+        const keys = { w: false, s: false, a: false, d: false, space: false };
+        
+        // Game Environment Maps/Entities
+        let buildings = [];
+        let deliveryBeacons = [];
+        let activeDeliveryIndex = 0;
+        let boostRings = [];
+        let ramps = [];
+
+        // Dynamic Trails/Particles
+        let particleSystem;
+        const maxParticles = 80;
+        let particleGeometry;
+        let particlePositions = [];
+        let particleVelocities = [];
+
+        // Elements
+        const startScreen = document.getElementById('start-screen');
+        const hud = document.getElementById('hud');
+        const gameOverScreen = document.getElementById('game-over-screen');
+        const startBtn = document.getElementById('start-btn');
+        const restartBtn = document.getElementById('restart-btn');
+        const deliveryCountText = document.getElementById('delivery-count');
+        const scoreText = document.getElementById('score-val');
+        const timerText = document.getElementById('time-val');
+        const speedText = document.getElementById('speed-val');
+        const targetDistText = document.getElementById('target-dist');
+        const stuntAlertContainer = document.getElementById('stunt-alert-container');
+
+        // Touch Control Triggers
+        const setupTouchHandlers = () => {
+            const touchLeft = document.getElementById('touch-left');
+            const touchRight = document.getElementById('touch-right');
+            const touchForward = document.getElementById('touch-forward');
+            const touchReverse = document.getElementById('touch-reverse');
+            const touchJump = document.getElementById('touch-jump');
+            const touchFlip = document.getElementById('touch-flip');
+
+            const bindTouch = (el, key) => {
+                el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; });
+                el.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+            };
+
+            bindTouch(touchLeft, 'a');
+            bindTouch(touchRight, 'd');
+            bindTouch(touchForward, 'w');
+            bindTouch(touchReverse, 's');
+            bindTouch(touchJump, 'space');
+
+            // Quick Trick helper (air flip)
+            touchFlip.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                if (!isGrounded) {
+                    scooterAngularVelocity.x = -8; // Force pitch backflip rotational impulse
+                }
+            });
+        };
+
+        // Window load starting sequence
+        window.onload = function() {
+            initThree();
+            buildWorld();
+            setupTouchHandlers();
+            
+            // Listen for window resize
+            window.addEventListener('resize', onWindowResize);
+
+            // Bind start keys
+            startBtn.addEventListener('click', startGame);
+            restartBtn.addEventListener('click', startGame);
+
+            // Keyboard input listeners
+            window.addEventListener('keydown', (e) => {
+                updateKey(e.code, true);
+            });
+            window.addEventListener('keyup', (e) => {
+                updateKey(e.code, false);
+            });
+        };
+
+        function updateKey(code, isPressed) {
+            if (code === 'KeyW' || code === 'ArrowUp') keys.w = isPressed;
+            if (code === 'KeyS' || code === 'ArrowDown') keys.s = isPressed;
+            if (code === 'KeyA' || code === 'ArrowLeft') keys.a = isPressed;
+            if (code === 'KeyD' || code === 'ArrowRight') keys.d = isPressed;
+            if (code === 'Space') keys.space = isPressed;
+        }
+
+        // --- GAME STARTUP ---
+        function startGame() {
+            SFX.init();
+            
+            // Reset state
+            score = 0;
+            deliveriesDone = 0;
+            timeLeft = 60;
+            speed = 0;
+            scooterPosition.set(0, 0.5, 0);
+            scooterVelocity.set(0, 0, 0);
+            scooterRotation.set(0, 0, 0);
+            scooterAngularVelocity.set(0, 0, 0);
+            
+            scooter.position.copy(scooterPosition);
+            scooter.rotation.copy(scooterRotation);
+
+            updateHUD();
+
+            startScreen.classList.add('opacity-0');
+            setTimeout(() => startScreen.classList.add('hidden'), 300);
+
+            gameOverScreen.classList.add('hidden');
+            hud.classList.remove('opacity-0');
+            hud.classList.add('opacity-100');
+
+            // Select initial delivery spot
+            selectNewDeliveryTarget();
+
+            gameActive = true;
+            clock.getDelta(); // Reset clock
+
+            // Start clock countdown
+            if (gameTimerInterval) clearInterval(gameTimerInterval);
+            gameTimerInterval = setInterval(() => {
+                if (gameActive) {
+                    timeLeft--;
+                    if (timeLeft <= 0) {
+                        endGame();
+                    }
+                    updateTimerDisplay();
+                }
+            }, 1000);
+        }
+
+        function endGame() {
+            gameActive = false;
+            clearInterval(gameTimerInterval);
+            
+            document.getElementById('end-pizzas').innerText = `${deliveriesDone} / ${maxDeliveries}`;
+            document.getElementById('end-score').innerText = score;
+            
+            if (deliveriesDone >= maxDeliveries) {
+                document.getElementById('end-title').innerText = "Delivery Master!";
+                document.getElementById('end-title').className = "text-4xl md:text-5xl arcade-font text-emerald-400 uppercase tracking-wider mb-2 neon-shadow-green";
+            } else {
+                document.getElementById('end-title').innerText = "Shift Over!";
+                document.getElementById('end-title').className = "text-4xl md:text-5xl arcade-font text-pink-500 uppercase tracking-wider mb-2 neon-shadow";
+            }
+
+            hud.classList.add('opacity-0');
+            gameOverScreen.classList.remove('hidden');
+            gameOverScreen.classList.add('flex');
+        }
+
+        // --- THREE.JS INITIALIZATION ---
+        function initThree() {
+            const container = document.getElementById('canvas-container');
+            
+            // Scene Setup
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0xa5f3fc); // Light blue sky color
+            scene.fog = new THREE.FogExp2(0xa5f3fc, 0.008);
+
+            // Camera
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            container.appendChild(renderer.domElement);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const hemiLight = new THREE.HemisphereLight(0xffeeb1, 0x080820, 0.5);
+            scene.add(hemiLight);
+
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            dirLight.position.set(40, 60, 20);
+            dirLight.castShadow = true;
+            dirLight.shadow.mapSize.width = 1024;
+            dirLight.shadow.mapSize.height = 1024;
+            dirLight.shadow.camera.near = 0.5;
+            dirLight.shadow.camera.far = 150;
+            const d = 50;
+            dirLight.shadow.camera.left = -d;
+            dirLight.shadow.camera.right = d;
+            dirLight.shadow.camera.top = d;
+            dirLight.shadow.camera.bottom = -d;
+            scene.add(dirLight);
+
+            // Custom procedural Scooter building ("The Cute Scoot")
+            createScooter();
+            createParticles();
+
+            // Run the animation loop
+            animate();
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        // --- VEHICLE BUILDER (Procedural meshes) ---
+        function createScooter() {
+            scooter = new THREE.Group();
+            
+            // Scooter Main Body (Red/Pink Glossy plastic)
+            const bodyMat = new THREE.MeshStandardMaterial({ color: 0xec4899, roughness: 0.1, metalness: 0.1 });
+            const chromeMat = new THREE.MeshStandardMaterial({ color: 0xcccccc, roughness: 0.1, metalness: 0.9 });
+            const seatMat = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.8 });
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.9 });
+            
+            // Chassis
+            const baseGeo = new THREE.BoxGeometry(0.5, 0.2, 1.6);
+            const base = new THREE.Mesh(baseGeo, bodyMat);
+            base.position.y = 0.1;
+            base.castShadow = true;
+            base.receiveShadow = true;
+            scooter.add(base);
+
+            // Step board plastic
+            const deckGeo = new THREE.BoxGeometry(0.7, 0.05, 1.0);
+            const deck = new THREE.Mesh(deckGeo, seatMat);
+            deck.position.set(0, 0.2, -0.1);
+            scooter.add(deck);
+
+            // Front curved shield
+            const shieldGeo = new THREE.BoxGeometry(0.6, 0.8, 0.15);
+            const shield = new THREE.Mesh(shieldGeo, bodyMat);
+            shield.position.set(0, 0.5, 0.6);
+            shield.rotation.x = -0.15;
+            shield.castShadow = true;
+            scooter.add(shield);
+
+            // Handlebar neck
+            const stemGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.9);
+            const stem = new THREE.Mesh(stemGeo, chromeMat);
+            stem.position.set(0, 0.9, 0.55);
+            stem.rotation.x = -0.15;
+            scooter.add(stem);
+
+            // Handlebar grip rod
+            const handleGeo = new THREE.CylinderGeometry(0.03, 0.03, 0.7);
+            const handle = new THREE.Mesh(handleGeo, chromeMat);
+            handle.position.set(0, 1.35, 0.5);
+            handle.rotation.z = Math.PI / 2;
+            scooter.add(handle);
+
+            // Cute headlight
+            const headlightGeo = new THREE.CylinderGeometry(0.12, 0.12, 0.15);
+            const headlightMat = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+            const headlight = new THREE.Mesh(headlightGeo, headlightMat);
+            headlight.position.set(0, 1.35, 0.58);
+            headlight.rotation.x = Math.PI / 2;
+            scooter.add(headlight);
+
+            // Mudguards
+            const guardGeo = new THREE.BoxGeometry(0.4, 0.2, 0.45);
+            const frontGuard = new THREE.Mesh(guardGeo, bodyMat);
+            frontGuard.position.set(0, 0.1, 0.8);
+            scooter.add(frontGuard);
+
+            const rearGuard = new THREE.Mesh(guardGeo, bodyMat);
+            rearGuard.position.set(0, 0.25, -0.85);
+            scooter.add(rearGuard);
+
+            // Seat cushion
+            const seatGeo = new THREE.BoxGeometry(0.48, 0.2, 0.7);
+            const seat = new THREE.Mesh(seatGeo, seatMat);
+            seat.position.set(0, 0.4, -0.3);
+            seat.castShadow = true;
+            scooter.add(seat);
+
+            // THE IMPORTANT ASSET: Red/White Pizza Delivery Box on back!
+            const pizzaBoxGroup = new THREE.Group();
+            
+            const pizzaBoxGeo = new THREE.BoxGeometry(0.65, 0.65, 0.65);
+            const pizzaBoxMat = new THREE.MeshStandardMaterial({ color: 0xfafafa, roughness: 0.4 });
+            const pizzaBox = new THREE.Mesh(pizzaBoxGeo, pizzaBoxMat);
+            pizzaBoxGroup.add(pizzaBox);
+
+            // Paint red stripe on pizza box
+            const stripeGeo = new THREE.BoxGeometry(0.67, 0.15, 0.67);
+            const stripeMat = new THREE.MeshStandardMaterial({ color: 0xef4444 });
+            const stripe = new THREE.Mesh(stripeGeo, stripeMat);
+            stripe.position.y = 0.05;
+            pizzaBoxGroup.add(stripe);
+
+            // Green stylized text plate ("PIZZA")
+            const textPlateGeo = new THREE.BoxGeometry(0.5, 0.2, 0.67);
+            const textPlateMat = new THREE.MeshStandardMaterial({ color: 0x22c55e });
+            const textPlate = new THREE.Mesh(textPlateGeo, textPlateMat);
+            textPlate.position.set(0, 0, 0.01);
+            pizzaBoxGroup.add(textPlate);
+
+            pizzaBoxGroup.position.set(0, 0.7, -0.8);
+            scooter.add(pizzaBoxGroup);
+
+            // Wheels (Front & Back)
+            const wheelGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.18, 16);
+            wheelGeo.rotateZ(Math.PI / 2);
+
+            const frontWheel = new THREE.Mesh(wheelGeo, tireMat);
+            frontWheel.position.set(0, -0.15, 0.8);
+            frontWheel.castShadow = true;
+            scooter.add(frontWheel);
+            wheels.push(frontWheel);
+
+            const rearWheel = new THREE.Mesh(wheelGeo, tireMat);
+            rearWheel.position.set(0, -0.15, -0.85);
+            rearWheel.castShadow = true;
+            scooter.add(rearWheel);
+            wheels.push(rearWheel);
+
+            // Windshield glass
+            const screenGeo = new THREE.BoxGeometry(0.5, 0.4, 0.02);
+            const screenMat = new THREE.MeshStandardMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.6 });
+            const screen = new THREE.Mesh(screenGeo, screenMat);
+            screen.position.set(0, 1.1, 0.58);
+            scooter.add(screen);
+
+            scene.add(scooter);
+        }
+
+        // Exhaust / Air Trick Particles
+        function createParticles() {
+            const particleCount = maxParticles;
+            particleGeometry = new THREE.BufferGeometry();
+            
+            const positions = new Float32Array(particleCount * 3);
+            const sizes = new Float32Array(particleCount);
+
+            for (let i = 0; i < particleCount; i++) {
+                positions[i * 3] = 0;
+                positions[i * 3 + 1] = -100; // start hidden
+                positions[i * 3 + 2] = 0;
+                
+                sizes[i] = Math.random() * 0.2 + 0.1;
+                
+                particlePositions.push(new THREE.Vector3(0, -100, 0));
+                particleVelocities.push(new THREE.Vector3());
+            }
+
+            particleGeometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+            
+            // Textureless particles with high glow color
+            const pMaterial = new THREE.PointsMaterial({
+                color: 0xf472b6,
+                size: 0.4,
+                transparent: true,
+                opacity: 0.8,
+                blending: THREE.AdditiveBlending
+            });
+
+            particleSystem = new THREE.Points(particleGeometry, pMaterial);
+            scene.add(particleSystem);
+        }
+
+        function triggerExhaust(pos, count = 1, isAirTrick = false) {
+            let triggered = 0;
+            for (let i = 0; i < maxParticles; i++) {
+                if (particlePositions[i].y < -50) { // Off-screen / dead
+                    particlePositions[i].copy(pos);
+                    // Add variance
+                    particlePositions[i].x += (Math.random() - 0.5) * 0.3;
+                    particlePositions[i].y += (Math.random() - 0.5) * 0.1;
+                    particlePositions[i].z += (Math.random() - 0.5) * 0.3;
+
+                    if (isAirTrick) {
+                        // Explosion ring of particles
+                        particleVelocities[i].set(
+                            (Math.random() - 0.5) * 8,
+                            (Math.random() - 0.5) * 8,
+                            (Math.random() - 0.5) * 8
+                        );
+                    } else {
+                        // Straight tail puff
+                        particleVelocities[i].set(
+                            (Math.random() - 0.5) * 1.5,
+                            Math.random() * 0.5 + 0.5,
+                            -scooterVelocity.z * 0.2 + (Math.random() - 0.5) * 1
+                        );
+                    }
+
+                    triggered++;
+                    if (triggered >= count) break;
+                }
+            }
+        }
+
+        function updateParticles(dt) {
+            const positions = particleGeometry.attributes.position.array;
+
+            for (let i = 0; i < maxParticles; i++) {
+                if (particlePositions[i].y > -50) {
+                    particlePositions[i].addScaledVector(particleVelocities[i], dt);
+                    // Drag and gravity
+                    particleVelocities[i].y -= 1.5 * dt;
+                    particleVelocities[i].multiplyScalar(0.96);
+
+                    positions[i * 3] = particlePositions[i].x;
+                    positions[i * 3 + 1] = particlePositions[i].y;
+                    positions[i * 3 + 2] = particlePositions[i].z;
+
+                    // Out of bounds check
+                    if (particlePositions[i].y < -2) {
+                        particlePositions[i].set(0, -100, 0);
+                    }
+                }
+            }
+            particleGeometry.attributes.position.needsUpdate = true;
+        }
+
+        // --- WORLD GENERATION ---
+        function buildWorld() {
+            // Ground Plane
+            const groundGeo = new THREE.PlaneGeometry(1000, 1000);
+            const groundMat = new THREE.MeshStandardMaterial({ 
+                color: 0x4ade80, // Lush green fields
+                roughness: 0.9,
+                metalness: 0.1
+            });
+            const ground = new THREE.Mesh(groundGeo, groundMat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            // Streets Grid & Asphalt Layout
+            const streetMat = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.7 });
+            const streetLineMat = new THREE.MeshBasicMaterial({ color: 0xfef08a }); // Yellow road dividers
+            
+            // Central Intersection roads
+            const roadW = 12;
+            const roadH = 400;
+
+            const roadVGeo = new THREE.PlaneGeometry(roadW, roadH);
+            const roadV = new THREE.Mesh(roadVGeo, streetMat);
+            roadV.rotation.x = -Math.PI / 2;
+            roadV.position.set(0, 0.01, 0);
+            roadV.receiveShadow = true;
+            scene.add(roadV);
+
+            // Add center road lines
+            const lineV = new THREE.Mesh(new THREE.PlaneGeometry(0.2, roadH), streetLineMat);
+            lineV.rotation.x = -Math.PI / 2;
+            lineV.position.set(0, 0.02, 0);
+            scene.add(lineV);
+
+            // Horizontal roads
+            const roadHGeo = new THREE.PlaneGeometry(roadH, roadW);
+            const roadHor = new THREE.Mesh(roadHGeo, streetMat);
+            roadHor.rotation.x = -Math.PI / 2;
+            roadHor.position.set(0, 0.01, 0);
+            roadHor.receiveShadow = true;
+            scene.add(roadHor);
+
+            const lineH = new THREE.Mesh(new THREE.PlaneGeometry(roadH, 0.2), streetLineMat);
+            lineH.rotation.x = -Math.PI / 2;
+            lineH.position.set(0, 0.02, 0);
+            scene.add(lineH);
+
+            // Parallel roads to make blocks
+            for (let offset of [-100, 100]) {
+                const rV = roadV.clone();
+                rV.position.x = offset;
+                scene.add(rV);
+
+                const lV = lineV.clone();
+                lV.position.x = offset;
+                scene.add(lV);
+
+                const rH = roadHor.clone();
+                rH.position.z = offset;
+                scene.add(rH);
+
+                const lH = lineH.clone();
+                lH.position.z = offset;
+                scene.add(lH);
+            }
+
+            // Create Stunt Ramps
+            createRamps();
+
+            // Create Buildings (Decorative & Delivery targets)
+            createNeighborhoods();
+
+            // Create Air Obstacles/Boost Rings
+            createBoostRings();
+        }
+
+        // Generate Ramps with standard geometries
+        function createRamps() {
+            // Build 6 massive red-striped stunt ramps
+            const rampLocs = [
+                { x: 0, z: -35, rotY: 0 },
+                { x: 0, z: 35, rotY: Math.PI },
+                { x: -50, z: -100, rotY: Math.PI/2 },
+                { x: 50, z: 100, rotY: -Math.PI/2 },
+                { x: -100, z: 45, rotY: 0 },
+                { x: 100, z: -45, rotY: Math.PI }
+            ];
+
+            const rampMat = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.5 }); // Hot pink-red ramps
+            const stripeMat = new THREE.MeshBasicMaterial({ color: 0xfde047 }); // Bright yellow checkers
+
+            rampLocs.forEach((loc, index) => {
+                const rampGroup = new THREE.Group();
+
+                // Simple wedged ramp
+                const width = 8;
+                const height = 4.5;
+                const depth = 12;
+
+                const rampShape = new THREE.Shape();
+                rampShape.moveTo(-width/2, 0);
+                rampShape.lineTo(width/2, 0);
+                rampShape.lineTo(width/2, height);
+                rampShape.lineTo(-width/2, 0); // Triangle
+
+                const extrudeSettings = {
+                    steps: 1,
+                    depth: depth,
+                    bevelEnabled: false
+                };
+
+                const geom = new THREE.ExtrudeGeometry(rampShape, extrudeSettings);
+                // Rotate to make slope face forward
+                geom.rotateY(Math.PI/2);
+                geom.translate(0, 0, -depth/2);
+
+                const mesh = new THREE.Mesh(geom, rampMat);
+                mesh.castShadow = true;
+                mesh.receiveShadow = true;
+                rampGroup.add(mesh);
+
+                // Add yellow entry decals/lines to make ramp recognizable
+                const decalGeo = new THREE.BoxGeometry(width + 0.1, 0.1, 0.5);
+                const decal = new THREE.Mesh(decalGeo, stripeMat);
+                decal.position.set(0, 0.15, depth/2 - 1);
+                rampGroup.add(decal);
+
+                const decal2 = decal.clone();
+                decal2.position.set(0, height - 0.1, -depth/2 + 1);
+                rampGroup.add(decal2);
+
+                rampGroup.position.set(loc.x, 0, loc.z);
+                rampGroup.rotation.y = loc.rotY;
+                scene.add(rampGroup);
+
+                // Save bounds for simplified collision detection
+                ramps.push({
+                    mesh: rampGroup,
+                    x: loc.x,
+                    z: loc.z,
+                    rotY: loc.rotY,
+                    w: width,
+                    h: height,
+                    d: depth
+                });
+            });
+        }
+
+        // Generate Neighborhood Houses and trees
+        function createNeighborhoods() {
+            const colors = [0xfb7185, 0x38bdf8, 0xfacc15, 0x818cf8, 0xf472b6, 0xfb923c];
+            
+            // Build house matrices around intersection plots
+            const positions = [
+                // Block Quadrant 1
+                { x: -30, z: -30 }, { x: -60, z: -30 }, { x: -30, z: -60 }, { x: -60, z: -60 },
+                // Block Quadrant 2
+                { x: 30, z: -30 }, { x: 60, z: -30 }, { x: 30, z: -60 }, { x: 60, z: -60 },
+                // Block Quadrant 3
+                { x: -30, z: 30 }, { x: -60, z: 30 }, { x: -30, z: 60 }, { x: -60, z: 60 },
+                // Block Quadrant 4
+                { x: 30, z: 30 }, { x: 60, z: 30 }, { x: 30, z: 60 }, { x: 60, z: 60 },
+                // Outer ring
+                { x: -130, z: -30 }, { x: -130, z: 30 }, { x: 130, z: -30 }, { x: 130, z: 30 }
+            ];
+
+            const trunkMat = new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 });
+            const foliageMat = new THREE.MeshStandardMaterial({ color: 0x15803d, roughness: 0.8 });
+
+            positions.forEach((pos, idx) => {
+                const color = colors[idx % colors.length];
+                const house = new THREE.Group();
+
+                // House Base
+                const bMat = new THREE.MeshStandardMaterial({ color: color, roughness: 0.4 });
+                const baseWidth = 10 + Math.random() * 4;
+                const baseHeight = 6 + Math.random() * 3;
+                const baseDepth = 10 + Math.random() * 4;
+                
+                const baseGeo = new THREE.BoxGeometry(baseWidth, baseHeight, baseDepth);
+                const base = new THREE.Mesh(baseGeo, bMat);
+                base.position.y = baseHeight / 2;
+                base.castShadow = true;
+                base.receiveShadow = true;
+                house.add(base);
+
+                // Sloped Roof (Cone geometry)
+                const roofGeo = new THREE.ConeGeometry(baseWidth * 0.8, 4, 4);
+                const roofMat = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.5 });
+                const roof = new THREE.Mesh(roofGeo, roofMat);
+                roof.position.y = baseHeight + 2;
+                roof.rotation.y = Math.PI / 4;
+                roof.castShadow = true;
+                house.add(roof);
+
+                // Cute front door
+                const doorGeo = new THREE.BoxGeometry(2, 3.5, 0.2);
+                const doorMat = new THREE.MeshStandardMaterial({ color: 0x1e293b });
+                const door = new THREE.Mesh(doorGeo, doorMat);
+                door.position.set(0, 1.75, baseDepth / 2 + 0.05);
+                house.add(door);
+
+                // Glowing Delivery Target/Zone Cylinder inside front yard
+                const targetZoneGeo = new THREE.CylinderGeometry(3.5, 3.5, 0.1, 16);
+                const targetZoneMat = new THREE.MeshBasicMaterial({ 
+                    color: 0x22c55e, 
+                    transparent: true, 
+                    opacity: 0.4, 
+                    side: THREE.DoubleSide 
+                });
+                const targetZone = new THREE.Mesh(targetZoneGeo, targetZoneMat);
+                targetZone.position.set(0, 0.05, baseDepth/2 + 5);
+                house.add(targetZone);
+
+                // Delivery Aura Beacon (spinning cylinder outline for visual aid)
+                const beaconGeo = new THREE.CylinderGeometry(3.5, 3.5, 8, 16, 1, true);
+                const beaconMat = new THREE.MeshBasicMaterial({
+                    color: 0x22c55e,
+                    transparent: true,
+                    opacity: 0.2,
+                    side: THREE.DoubleSide
+                });
+                const beacon = new THREE.Mesh(beaconGeo, beaconMat);
+                beacon.position.set(0, 4, baseDepth/2 + 5);
+                beacon.visible = false; // Initially hidden
+                house.add(beacon);
+
+                // Assembly
+                house.position.set(pos.x, 0, pos.z);
+                scene.add(house);
+
+                buildings.push({
+                    mesh: house,
+                    beacon: beacon,
+                    zoneWorldPos: new THREE.Vector3(pos.x, 0.05, pos.z + baseDepth/2 + 5),
+                    radius: 3.5
+                });
+
+                // Generate couple of trees adjacent to houses
+                for (let k = 0; k < 2; k++) {
+                    const tree = new THREE.Group();
+                    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 4), trunkMat);
+                    trunk.position.y = 2;
+                    trunk.castShadow = true;
+                    tree.add(trunk);
+
+                    const leaf = new THREE.Mesh(new THREE.SphereGeometry(2, 8, 8), foliageMat);
+                    leaf.position.y = 4.5;
+                    leaf.castShadow = true;
+                    tree.add(leaf);
+
+                    // Offset tree position slightly
+                    const tX = pos.x + (Math.random() - 0.5) * 16;
+                    const tZ = pos.z + (Math.random() - 0.5) * 16 - (baseDepth/2 + 4);
+                    tree.position.set(tX, 0, tZ);
+                    scene.add(tree);
+                }
+            });
+        }
+
+        // Mid-air golden boost rings to reward vertical stunts
+        function createBoostRings() {
+            // Place rings high above the air near the ramp launch sites
+            const ringPos = [
+                { x: 0, y: 15, z: -65 },
+                { x: 0, y: 15, z: 65 },
+                { x: -100, y: 15, z: 15 },
+                { x: 100, y: 15, z: -15 }
+            ];
+
+            const ringMat = new THREE.MeshBasicMaterial({ color: 0xfacc15, side: THREE.DoubleSide });
+
+            ringPos.forEach((pos, index) => {
+                // Torus geometry
+                const ringGeo = new THREE.TorusGeometry(3.5, 0.4, 8, 24);
+                const ring = new THREE.Mesh(ringGeo, ringMat);
+                ring.position.set(pos.x, pos.y, pos.z);
+                // Rotate to face trajectory
+                ring.rotation.x = Math.PI / 2;
+                scene.add(ring);
+
+                boostRings.push(ring);
+            });
+        }
+
+        // Select a new target house for pizza delivery
+        function selectNewDeliveryTarget() {
+            // Deactivate previous
+            buildings.forEach(b => b.beacon.visible = false);
+
+            // Select random index different from current if possible
+            let prevIndex = activeDeliveryIndex;
+            do {
+                activeDeliveryIndex = Math.floor(Math.random() * buildings.length);
+            } while (activeDeliveryIndex === prevIndex && buildings.length > 1);
+
+            buildings[activeDeliveryIndex].beacon.visible = true;
+        }
+
+        // --- HUD UPDATE UTILITIES ---
+        function updateHUD() {
+            deliveryCountText.innerText = `${deliveriesDone} / ${maxDeliveries}`;
+            scoreText.innerText = score;
+            updateTimerDisplay();
+        }
+
+        function updateTimerDisplay() {
+            timerText.innerText = `${timeLeft}s`;
+            if (timeLeft <= 15) {
+                timerText.className = "text-3xl md:text-5xl arcade-font text-rose-500 neon-shadow animate-pulse";
+            } else {
+                timerText.className = "text-3xl md:text-5xl arcade-font text-emerald-400 neon-shadow-green";
+            }
+        }
+
+        function showStuntPopup(msg, points) {
+            const popup = document.createElement('div');
+            popup.className = "bg-yellow-400 text-black px-4 py-2 rounded-full font-black text-xs md:text-sm shadow-lg border-2 border-white flex items-center gap-2 transform translate-y-4 opacity-0 transition-all duration-300 pointer-events-none";
+            popup.innerHTML = `<i class="fa-solid fa-trophy"></i> <span>${msg}</span> <span class="bg-black text-white px-2 py-0.5 rounded-full text-[10px]">+${points}s</span>`;
+            
+            stuntAlertContainer.appendChild(popup);
+            
+            // Trigger animation
+            setTimeout(() => {
+                popup.classList.remove('opacity-0', 'translate-y-4');
+                popup.classList.add('opacity-100', 'translate-y-0');
+            }, 50);
+
+            // Clear out
+            setTimeout(() => {
+                popup.classList.add('opacity-0', '-translate-y-4');
+                setTimeout(() => popup.remove(), 300);
+            }, 2500);
+        }
+
+        // Check scooter's collision height with active sloped ramps
+        function getTerrainHeight(x, z) {
+            // Flat grass layer base
+            let baseH = 0.5;
+
+            for (let ramp of ramps) {
+                // Calculate local coordinates
+                const dx = x - ramp.x;
+                const dz = z - ramp.z;
+                
+                // Perform quick bounding box check
+                // Depending on orientation rotY (0 is z-facing, Math.PI/2 is x-facing)
+                let inside = false;
+                let heightAtPt = 0;
+
+                const halfW = ramp.w / 2;
+                const halfD = ramp.d / 2;
+
+                if (Math.abs(ramp.rotY) < 0.1) { // rotY == 0, ramp goes higher as z gets smaller (towards -z)
+                    if (Math.abs(dx) < halfW && dz > -halfD && dz < halfD) {
+                        inside = true;
+                        // Linear interpolation along slope
+                        const percent = (halfD - dz) / ramp.d; // 0 at entrance, 1 at peak
+                        heightAtPt = percent * ramp.h;
+                    }
+                } 
+                else if (Math.abs(ramp.rotY - Math.PI) < 0.1) { // rotY == PI, ramp goes higher as z gets larger (towards +z)
+                    if (Math.abs(dx) < halfW && dz > -halfD && dz < halfD) {
+                        inside = true;
+                        const percent = (dz + halfD) / ramp.d;
+                        heightAtPt = percent * ramp.h;
+                    }
+                }
+                else if (Math.abs(ramp.rotY - Math.PI/2) < 0.1) { // rotY == PI/2, ramp goes higher as x gets smaller (towards -x)
+                    if (Math.abs(dz) < halfW && dx > -halfD && dx < halfD) {
+                        inside = true;
+                        const percent = (halfD - dx) / ramp.d;
+                        heightAtPt = percent * ramp.h;
+                    }
+                }
+                else if (Math.abs(ramp.rotY + Math.PI/2) < 0.1) { // rotY == -PI/2, ramp goes higher as x gets larger (towards +x)
+                    if (Math.abs(dz) < halfW && dx > -halfD && dx < halfD) {
+                        inside = true;
+                        const percent = (dx + halfD) / ramp.d;
+                        heightAtPt = percent * ramp.h;
+                    }
+                }
+
+                if (inside) {
+                    return Math.max(baseH, heightAtPt);
+                }
+            }
+
+            return baseH;
+        }
+
+        // --- GAME TICK LOOP ---
+        function animate() {
+            requestAnimationFrame(animate);
+
+            let dt = clock.getDelta();
+            if (dt > 0.1) dt = 0.1; // Cap time step to avoid massive jumps
+
+            if (gameActive) {
+                updatePhysics(dt);
+                updateParticles(dt);
+                checkDeliveries();
+                checkBoostRings();
+            }
+
+            // Simple idle animation for visual assets (rings, beacons, headlights)
+            const time = clock.getElapsedTime();
+            boostRings.forEach(ring => {
+                ring.rotation.z += 1.2 * dt;
+                ring.position.y += Math.sin(time * 3 + ring.position.x) * 0.005;
+            });
+
+            buildings.forEach(b => {
+                if (b.beacon.visible) {
+                    b.beacon.rotation.y += 1.5 * dt;
+                }
+            });
+
+            // Smooth camera follow
+            if (scooter) {
+                // Determine follow position behind scooter
+                const relativeCamOffset = new THREE.Vector3(0, 3.2, -7.5);
+                const camOffset = relativeCamOffset.applyMatrix4(scooter.matrixWorld);
+
+                // Lerp camera position
+                camera.position.lerp(camOffset, 0.12);
+                
+                // Target a point slightly above/ahead of scooter
+                const targetLookAt = new THREE.Vector3().copy(scooter.position).add(new THREE.Vector3(0, 1.2, 0));
+                
+                // Add minor look-ahead based on velocity
+                const forwardDir = new THREE.Vector3(0, 0, 1).applyQuaternion(scooter.quaternion);
+                targetLookAt.addScaledVector(forwardDir, speed * 0.08);
+
+                camera.lookAt(targetLookAt);
+            }
+
+            renderer.render(scene, camera);
+        }
+
+        // Physics, Movement, and Trick Logic
+        function updatePhysics(dt) {
+            // Apply Driving Inputs (Gas / Reverse)
+            if (isGrounded) {
+                if (keys.w) {
+                    speed += acceleration * dt;
+                    if (speed > maxSpeed) speed = maxSpeed;
+                } else if (keys.s) {
+                    speed -= acceleration * dt;
+                    if (speed < -maxSpeed / 2) speed = -maxSpeed / 2;
+                } else {
+                    // Friction/decay
+                    if (speed > 0) speed -= friction * dt;
+                    if (speed < 0) speed += friction * dt;
+                    if (Math.abs(speed) < 0.1) speed = 0;
+                }
+
+                // Turning controls (on-ground)
+                if (keys.a) {
+                    scooterRotation.y += steeringSpeed * dt * (speed >= 0 ? 1 : -1);
+                }
+                if (keys.d) {
+                    scooterRotation.y -= steeringSpeed * dt * (speed >= 0 ? 1 : -1);
+                }
+
+                // Apply velocity vector
+                const forward = new THREE.Vector3(0, 0, 1).applyEuler(scooterRotation);
+                scooterVelocity.copy(forward).multiplyScalar(speed);
+                
+                scooterPosition.addScaledVector(scooterVelocity, dt);
+
+                // Spin wheels visually based on translation speed
+                const rSpeed = (speed / 0.28) * dt;
+                wheels.forEach(w => w.rotation.x += rSpeed);
+
+                // Check terrain height / climbing ramps
+                const terrainH = getTerrainHeight(scooterPosition.x, scooterPosition.z);
+                
+                // If scooter is on a ramp slope
+                if (terrainH > 0.5) {
+                    scooterPosition.y = terrainH;
+                } else {
+                    scooterPosition.y = 0.5; // default ground level
+                }
+
+                // Launch from top of ramp / jump trigger
+                if (keys.space && scooterPosition.y >= 0.5) {
+                    isGrounded = false;
+                    scooterVelocity.y = 12.0; // Jump impulse upward
+                    SFX.playJump();
+                    triggerExhaust(scooter.position, 15, true);
+                } else if (terrainH > 2.0 && speed > 22 && scooterPosition.y >= terrainH - 0.1) {
+                    // Auto launch when flying off ramp tops with enough momentum!
+                    isGrounded = false;
+                    // Project vertical jump velocity relative to speed
+                    scooterVelocity.y = Math.abs(speed) * 0.42; 
+                    SFX.playJump();
+                    triggerExhaust(scooter.position, 10, true);
+                }
+
+                // Reset air metrics
+                airRotationTracker.pitch = 0;
+                airRotationTracker.yaw = 0;
+                totalPitchSpun = 0;
+                totalYawSpun = 0;
+
+            } else {
+                // --- AIRBORNE PHYSICS ---
+                // Apply Gravity
+                scooterVelocity.y -= gravity * dt;
+                scooterPosition.addScaledVector(scooterVelocity, dt);
+
+                // Stunt Rotation inputs
+                // A/D rotates scooter yaw in the air
+                if (keys.a) {
+                    scooterAngularVelocity.y = 5.0;
+                } else if (keys.d) {
+                    scooterAngularVelocity.y = -5.0;
+                } else {
+                    scooterAngularVelocity.y *= 0.94; // slow down rotational spin
+                }
+
+                // W/S or Space pitch loops (Flips!)
+                if (keys.w) {
+                    scooterAngularVelocity.x = 5.0; // Frontflip
+                } else if (keys.s || keys.space) {
+                    scooterAngularVelocity.x = -5.0; // Backflip
+                } else {
+                    scooterAngularVelocity.x *= 0.94;
+                }
+
+                // Apply rotational velocities
+                scooterRotation.y += scooterAngularVelocity.y * dt;
+                scooterRotation.x += scooterAngularVelocity.x * dt;
+
+                // Accumulate spins for tricks!
+                airRotationTracker.pitch += Math.abs(scooterAngularVelocity.x * dt);
+                airRotationTracker.yaw += Math.abs(scooterAngularVelocity.y * dt);
+
+                // Check landing
+                const currentFloor = getTerrainHeight(scooterPosition.x, scooterPosition.z);
+                if (scooterPosition.y <= currentFloor) {
+                    scooterPosition.y = currentFloor;
+                    isGrounded = true;
+                    scooterVelocity.y = 0;
+
+                    // Evaluate Trick Landings!
+                    // Convert scooter rotation to check alignment (0,0,0 is upright)
+                    const upVec = new THREE.Vector3(0, 1, 0).applyEuler(scooterRotation);
+                    
+                    if (upVec.y > 0.75) {
+                        // Successful Upright Landing! Calculate trick scores
+                        const completeFlips = Math.floor(airRotationTracker.pitch / (Math.PI * 1.6));
+                        const completeSpins = Math.floor(airRotationTracker.yaw / (Math.PI * 1.6));
+
+                        let earnedTime = 0;
+                        let trickName = "";
+
+                        if (completeFlips > 0) {
+                            earnedTime += completeFlips * 5;
+                            trickName += `${completeFlips > 1 ? 'DOUBLE ' : ''}BACKFLIP! `;
+                        }
+                        if (completeSpins > 0) {
+                            earnedTime += completeSpins * 3;
+                            trickName += `360 SPIN! `;
+                        }
+
+                        if (earnedTime > 0) {
+                            timeLeft += earnedTime;
+                            score += earnedTime * 10;
+                            SFX.playTrick();
+                            showStuntPopup(trickName.trim(), earnedTime);
+                            triggerExhaust(scooter.position, 12, true);
+                        } else {
+                            // Plain landing
+                            triggerExhaust(scooter.position, 4, false);
+                        }
+
+                        // Align back to level ground
+                        scooterRotation.x = 0;
+                        scooterRotation.z = 0;
+                        
+                    } else {
+                        // CRASHED! Landed upside down or sideways
+                        SFX.playCrash();
+                        showStuntPopup("SCOOTER CRASH! -5s", -5);
+                        timeLeft = Math.max(0, timeLeft - 5);
+                        speed = 0; // complete loss of speed
+                        
+                        // Force upright realignment
+                        scooterRotation.x = 0;
+                        scooterRotation.z = 0;
+                        scooterPosition.y += 1.0; // pop up slightly
+                        
+                        // Spawn dirt particles
+                        triggerExhaust(scooter.position, 25, true);
+                    }
+
+                    updateHUD();
+                }
+
+                // Spawn trails in midair to make it look cool
+                if (Math.abs(scooterAngularVelocity.length()) > 1.5) {
+                    triggerExhaust(scooter.position, 1, false);
+                }
+            }
+
+            // Final sync to Three object
+            scooter.position.copy(scooterPosition);
+            scooter.rotation.copy(scooterRotation);
+
+            // Update sound frequency depending on speed ratio
+            const currentSpeedRatio = Math.min(Math.abs(speed) / maxSpeed, 1.0);
+            SFX.setEnginePitch(currentSpeedRatio);
+
+            // Speedometer update
+            speedText.innerText = Math.round(Math.abs(speed) * 1.8);
+        }
+
+        // Check if scooter is inside the green delivery zone
+        function checkDeliveries() {
+            if (buildings.length === 0) return;
+            
+            const activeHouse = buildings[activeDeliveryIndex];
+            const dist = scooterPosition.distanceTo(activeHouse.zoneWorldPos);
+
+            // Display distance in Compass UI
+            targetDistText.innerText = `${Math.round(dist)}m`;
+
+            if (dist < activeHouse.radius + 1.2) {
+                // Pizza delivered!
+                deliveriesDone++;
+                score += 150;
+                timeLeft += 15; // +15 seconds bonus
+
+                SFX.playDelivery();
+                showStuntPopup("PIZZA DELIVERED! Hot & Fresh!", 15);
+                
+                // Visual spark boom!
+                triggerExhaust(activeHouse.zoneWorldPos, 30, true);
+
+                if (deliveriesDone >= maxDeliveries) {
+                    endGame();
+                } else {
+                    selectNewDeliveryTarget();
+                    updateHUD();
+                }
+            }
+        }
+
+        // Check if scooter flies through gold midair boost rings
+        function checkBoostRings() {
+            boostRings.forEach((ring, index) => {
+                if (ring.visible) {
+                    const dist = scooterPosition.distanceTo(ring.position);
+                    if (dist < 4.0) {
+                        // Grab ring bonus
+                        score += 300;
+                        timeLeft += 8; // bonus seconds
+                        SFX.playTrick();
+                        showStuntPopup("BOOST RING HOOP! Double Speed!", 8);
+                        
+                        // Give instant speed boost forward
+                        speed = maxSpeed * 1.25; 
+                        
+                        // Ring explodes visually
+                        triggerExhaust(ring.position, 25, true);
+                        
+                        ring.visible = false;
+                        // Respawn ring after 10 seconds
+                        setTimeout(() => {
+                            ring.visible = true;
+                        }, 10000);
+                    }
+                }
+            });
+        }
+    </script>
+</body>
+</html>
